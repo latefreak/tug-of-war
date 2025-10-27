@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-<title>Tiro alla fune – stile Roblox (single file)</title>
+<title>Tiro alla fune</title>
 <style>
   :root{
     --line-y: 60vh;
@@ -25,7 +25,7 @@
   .reference{position:absolute;bottom:12vh;left:var(--ref-x);width:7px;height:30vh;background:linear-gradient(rgba(222, 42, 42, 0.95), rgba(255, 255, 255, 0.75));border-radius:4px;box-shadow:0 0 12px rgba(255,255,255,.8);transform:translateX(-50%);pointer-events:none}
 
   /* Rope */
-  #rope{position:absolute;left:25%;bottom:calc(100% - var(--line-y) + 5px);width:52vw;height:124px;background:url('assets/rope.png') center/120px 100% repeat-x;transform:translateX(-50%);z-index:1}
+  #rope{position:absolute;left:0;right:0;bottom:calc(100% - var(--line-y) + 5px);height:124px;background:url('assets/rope.png') center/120px 100% repeat-x;z-index:1}
 
   /* Avatar thumbs */
   .avatar{position:absolute;bottom:calc(100% - var(--line-y));transform:translateX(-50%);text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
@@ -102,6 +102,10 @@
   .tap-meter span{position:absolute;inset:0;width:0;background:linear-gradient(90deg,#4df9a5,#58a7ff);transition:width .1s ease}
   .stat.right .tap-meter span{left:auto;right:0}
   .footer-countdown{position:fixed;top:calc(20px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:48px;font-weight:800;letter-spacing:.08em;color:#f9fbff;text-shadow:0 8px 20px rgba(0,0,0,.6);z-index:20;background:rgba(22, 59, 80, 0.68);padding:6px 22px;border-radius:22px;border:1px solid rgba(255,255,255,.12)}
+  .mobile-warning{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#0b0c10;color:#f9fbff;text-align:center;padding:30px;font-size:20px;z-index:200;line-height:1.6;font-weight:600}
+  .mobile-warning a{color:#4df9a5}
+  body.mobile-lock .mobile-warning{display:flex}
+  body.mobile-lock .wrap{display:none}
   @media(max-width:680px){
     .scoreboard-panel{flex-direction:column;gap:8px}
     .team-score,.team-score.right{align-items:center;text-align:center}
@@ -194,6 +198,8 @@
   </div>
   <div id="countdown" class="countdown" aria-hidden="true"></div>
 </div>
+
+<div id="mobileWarning" class="mobile-warning">Per giocare usa un laptop o un PC. Questo minigioco non è disponibile sugli schermi mobili.</div>
 
 <script>
 // ------- Audio (WebAudio, basit düdük + tezahürat) -------
@@ -309,6 +315,19 @@ const rulesMatchLabel = document.getElementById('rulesMatchLabel');
 const comboButtons = [];
 const powerLabelLeftEl = document.getElementById('powerLabelLeft');
 const powerLabelRightEl = document.getElementById('powerLabelRight');
+const mobileWarningEl = document.getElementById('mobileWarning');
+
+function checkMobileLock(){
+  const isMobile = window.matchMedia('(max-width: 820px)').matches || (navigator.maxTouchPoints > 1 && window.innerWidth < 1100);
+  if(isMobile){
+    document.body.classList.add('mobile-lock');
+  }else{
+    document.body.classList.remove('mobile-lock');
+  }
+}
+
+checkMobileLock();
+window.addEventListener('resize', checkMobileLock);
 
 function facesMarkup(team){
   return team.map(code=>{
