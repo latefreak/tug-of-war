@@ -1,0 +1,746 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>Tiro alla fune – stile Roblox (single file)</title>
+<style>
+  :root{
+    --line-y: 60vh;
+    --ref-x: 51.3%;
+    --tap-offset: 8px;
+  }
+  html,body{height:100%;margin:0;background:#0b0b0c;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+  .wrap{height:100%;display:flex;flex-direction:column}
+  .scene{position:relative;flex:1;overflow:hidden;background:#030306 url('assets/scuola-bg.jpg') center bottom/cover no-repeat;}
+  /* Optional dark bars for letterbox feel (Roblox-ish framing) */
+  .bars:before,.bars:after{content:"";position:absolute;left:0;right:0;height:9999px;background:#000;pointer-events:none}
+  .bars:before{bottom:calc(100% - var(--game-h, 100%));}
+  .bars:after{top:calc(100% - var(--game-h, 100%));}
+
+  /* Midline over the door threshold */
+  .midline{position:absolute;left:0;right:0;top:var(--line-y);height:3px;background:rgba(255,80,80,.9);box-shadow:0 0 8px rgba(255,0,0,.85)}
+
+  /* Physical reference line (vertical) */
+  .reference{position:absolute;bottom:12vh;left:var(--ref-x);width:7px;height:30vh;background:linear-gradient(rgba(222, 42, 42, 0.95), rgba(255, 255, 255, 0.75));border-radius:4px;box-shadow:0 0 12px rgba(255,255,255,.8);transform:translateX(-50%);pointer-events:none}
+
+  /* Rope */
+  #rope{position:absolute;left:50%;bottom:calc(100% - var(--line-y) + 12px);width:20px;height:48vh;background:url('assets/rope.png') center repeat-y;background-size:100% 140px;transform:translateX(-50%);z-index:1}
+
+  /* Avatar thumbs */
+  .avatar{position:absolute;bottom:calc(100% - var(--line-y));transform:translateX(-50%);text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
+  .avatar img{width:148px;height:148px;border-radius:34px;object-fit:cover}
+  .label{font-size:22px;text-shadow:0 2px 6px #000;font-weight:800;letter-spacing:.02em}
+
+  .hud{display:flex;flex-direction:column;gap:12px;padding:10px 14px;background:#121214ee;border-top:1px solid #1e1e22}
+  .hud-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .status-text{font-size:16px;font-weight:600;letter-spacing:.03em}
+  .side{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .score{font-variant-numeric:tabular-nums}
+  .btn{padding:12px 16px;border-radius:14px;border:none;background:#2a2;color:#fff;font-weight:600;cursor:pointer;box-shadow:0 6px 12px rgba(0,0,0,.35)}
+  .btn.secondary{background:#3a3a3d}
+  .btn:active{transform:scale(.98)}
+  .btn:focus-visible{outline:2px solid #5fa;outline-offset:2px}
+
+  /* Big tap buttons for mobile thumbs */
+  .tap{position:fixed;bottom:calc(var(--tap-offset) + env(safe-area-inset-bottom));width:46vw;max-width:360px;height:96px;border-radius:18px;background:#1a1a1c;color:#fff;border:3px solid #555;display:grid;place-items:center;font-weight:800;font-size:18px;user-select:none;touch-action:manipulation;z-index:1000;pointer-events:auto;-webkit-user-select:none;-webkit-tap-highlight-color: rgba(0,0,0,0);}
+  #tapL{left:8px}
+  #tapR{right:8px}
+  .tap{transition:transform .12s ease, box-shadow .12s ease, border-color .12s ease}
+  .tap.hit{transform:scale(1.04);box-shadow:0 0 24px rgba(255,255,255,.2);border-color:#7f7}
+
+  /* Menu overlay */
+  .menu{position:absolute;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:30}
+  .card{background:#0f0f11;border:1px solid #24242a;border-radius:16px;padding:18px;width:min(720px,92vw);box-shadow:0 20px 50px rgba(0,0,0,.6)}
+  .step{display:none}
+  .step.active{display:block}
+  .step h2{margin:0 0 8px}
+  .step p{margin:6px 0}
+  .match-label{font-weight:600;color:#9ad1ff;margin:4px 0 12px}
+  .rules{padding-left:18px;margin:0 0 12px 0;display:grid;gap:6px;font-size:14px;line-height:1.4}
+  .result-text{margin:6px 0 18px;font-size:15px}
+  .optrow{display:flex;gap:10px;flex-wrap:wrap;margin-block:12px}
+  .optrow .btn{flex:1}
+  .small{opacity:.8;font-size:12px}
+  .toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:8px 14px;border-radius:12px;opacity:.95;z-index:40}
+  .combo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:12px 0 18px}
+  .combo-btn{display:flex;flex-direction:column;gap:12px;background:#16161c;border:2px solid transparent;border-radius:18px;padding:16px;color:#fff;text-align:left;cursor:pointer;transition:transform .12s ease,border-color .12s ease,box-shadow .12s ease}
+  .combo-btn:hover{transform:translateY(-2px)}
+  .combo-btn.selected{border-color:#4df9a5;box-shadow:0 0 20px rgba(77,249,165,.32)}
+  .combo-body{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;flex-wrap:wrap}
+  .combo-number{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+  .combo-side{flex:1;display:flex;flex-direction:column;gap:8px}
+  .combo-name{font-weight:700;font-size:15px;letter-spacing:.02em}
+  .combo-faces{display:flex;gap:6px;flex-wrap:wrap}
+  .combo-faces img{width:52px;height:52px;border-radius:14px;object-fit:cover;box-shadow:0 6px 10px rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.12)}
+  .combo-vs{font-size:18px;font-weight:700;opacity:.65}
+  .step-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+  .countdown{position:fixed;inset:0;display:none;align-items:center;justify-content:center;font-size:22vw;font-weight:800;letter-spacing:.04em;color:#fff;text-shadow:0 0 35px rgba(0,0,0,.7);z-index:40;background:rgba(10,10,14,.6);backdrop-filter:blur(2px)}
+  .countdown.show{display:flex}
+  .countdown.pop{animation:pop .6s ease}
+  @keyframes pop{
+    0%{transform:scale(.2);opacity:0}
+    25%{transform:scale(1.1);opacity:1}
+    100%{transform:scale(1);opacity:1}
+  }
+
+  /* Layer ordering */
+  .midline,.avatar,.reference{z-index:2}
+  .bars:before,.bars:after{display:none !important}
+  .scoreboard-panel{margin:0 auto;padding:10px 18px;background:rgba(26,30,44,.82);border-radius:18px;display:flex;align-items:center;gap:18px;box-shadow:0 12px 32px rgba(0,0,0,.38);min-width:280px}
+  .team-score{display:flex;flex-direction:column;gap:4px;min-width:140px}
+  .team-score.right{text-align:right;align-items:flex-end}
+  .team-score .team-name{font-weight:700;letter-spacing:.03em;font-size:15px}
+  .team-score .team-points{font-size:26px;font-weight:800}
+  .score-divider{font-size:14px;opacity:.65;text-transform:uppercase;letter-spacing:.12em}
+  .side-score{align-items:flex-end;justify-content:space-around;gap:24px}
+  .side-score .stat{display:flex;flex-direction:column;gap:4px;min-width:170px}
+  .side-score .stat.right{text-align:right;align-items:flex-end}
+  .stat-title{font-size:13px;letter-spacing:.04em;color:#9ad1ff;text-transform:uppercase}
+  .hz{font-size:11px;color:#aaa;letter-spacing:.03em}
+  .tap-meter{position:relative;width:140px;max-width:36vw;height:6px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}
+  .tap-meter span{position:absolute;inset:0;width:0;background:linear-gradient(90deg,#4df9a5,#58a7ff);transition:width .1s ease}
+  .stat.right .tap-meter span{left:auto;right:0}
+  .footer-countdown{position:fixed;top:calc(20px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:48px;font-weight:800;letter-spacing:.08em;color:#f9fbff;text-shadow:0 8px 20px rgba(0,0,0,.6);z-index:20;background:rgba(22, 59, 80, 0.68);padding:6px 22px;border-radius:22px;border:1px solid rgba(255,255,255,.12)}
+  @media(max-width:680px){
+    .scoreboard-panel{flex-direction:column;gap:8px}
+    .team-score,.team-score.right{align-items:center;text-align:center}
+    .side-score{flex-wrap:wrap;justify-content:center}
+    .tap-meter{width:100%}
+    .footer-countdown{top:calc(18px + env(safe-area-inset-top));font-size:40px;padding:6px 16px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="scene" style="--game-h:100%">
+    <div class="reference" aria-hidden="true"></div>
+    <div id="rope"></div>
+    <!-- Avatars injected here -->
+  </div>
+
+  <div class="hud">
+    <div class="hud-top">
+      <span id="status" class="status-text">Scegli una squadra</span>
+      <button id="restart" class="btn secondary">Ricomincia</button>
+    </div>
+    <div class="side side-score">
+      <div class="stat" id="statLeft">
+        <span id="powerLabelLeft" class="stat-title">Forza Sinistra</span>
+        <span id="pL" class="score">0.0</span>
+        <span id="hzLblL" class="hz" aria-live="polite">0 tap/s</span>
+        <div class="tap-meter" aria-hidden="true"><span id="meterL"></span></div>
+      </div>
+      <div id="scoreboard" class="scoreboard-panel" aria-live="polite">
+        <div class="team-score" id="scoreLeftBlock">
+          <span id="scoreLeftName" class="team-name">Sinistra</span>
+          <span id="scoreLeftPoints" class="team-points">0</span>
+        </div>
+        <span class="score-divider">Serie</span>
+        <div class="team-score right" id="scoreRightBlock">
+          <span id="scoreRightName" class="team-name">Destra</span>
+          <span id="scoreRightPoints" class="team-points">0</span>
+        </div>
+      </div>
+      <div class="stat right" id="statRight">
+        <span id="powerLabelRight" class="stat-title">Forza Destra</span>
+        <span id="pR" class="score">0.0</span>
+        <span id="hzLblR" class="hz" aria-live="polite">0 tap/s</span>
+        <div class="tap-meter" aria-hidden="true"><span id="meterR"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Taps -->
+  <div id="tapL" class="tap">TAP<br/>SINISTRA</div>
+  <div id="tapR" class="tap">TAP<br/>DESTRA</div>
+
+  <div id="footerTimer" class="footer-countdown" aria-live="polite"><span id="time">60</span></div>
+
+  <!-- Menu -->
+  <div id="menu" class="menu">
+    <div class="card">
+      <div id="stepTeams" class="step active">
+        <h2>Scegli la sfida</h2>
+        <p>Scegli i tuoi campioni preferiti e prepara le dita!</p>
+        <div id="comboList" class="combo-grid"></div>
+        <div class="step-actions">
+          <button id="btnNext" class="btn" disabled>Avanti</button>
+        </div>
+      </div>
+      <div id="stepRules" class="step">
+        <h2>Regole del gioco</h2>
+        <p id="rulesMatchLabel" class="match-label"></p>
+        <ul class="rules">
+          <li>La squadra che fa oltrepassare la linea bianca agli avversari vince subito.</li>
+          <li>Tocca i pulsanti giganti o premi <b>A</b>/<b>←</b> per SINISTRA e <b>L</b>/<b>→</b>/<b>D</b> per DESTRA.</li>
+          <li>Non vale tenere premuto: conta solo ogni tocco veloce.</li>
+          <li>Hai 60 secondi: se nessuno supera la linea bianca, è pareggio.</li>
+        </ul>
+        <div class="step-actions">
+          <button id="btnBack" class="btn secondary">Indietro</button>
+          <button id="btnStart" class="btn">Avvia Countdown</button>
+        </div>
+      </div>
+      <div id="stepResult" class="step" aria-live="polite">
+        <h2 id="resultTitle">Risultato</h2>
+        <p id="resultText" class="result-text"></p>
+        <div class="step-actions">
+          <button id="btnRematch" class="btn">Rivincita</button>
+          <button id="btnChange" class="btn secondary">Nuove squadre</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="countdown" class="countdown" aria-hidden="true"></div>
+</div>
+
+<script>
+// ------- Audio (WebAudio, basit düdük + tezahürat) -------
+const AudioFx = (()=>{
+  let ctx;
+  function ensure(){ ctx = ctx || new (window.AudioContext||window.webkitAudioContext)(); return ctx; }
+  function beep(freq=880, dur=0.12, type='sine', gain=0.025){
+    const c = ensure();
+    const o = c.createOscillator(); const g = c.createGain();
+    o.type = type; o.frequency.value = freq; g.gain.value = gain;
+    o.connect(g); g.connect(c.destination);
+    o.start(); o.stop(c.currentTime+dur);
+  }
+  function whistle(){
+    const c = ensure();
+    const o = c.createOscillator(); const g = c.createGain();
+    o.type='sine'; o.frequency.setValueAtTime(800,c.currentTime);
+    o.frequency.exponentialRampToValueAtTime(1600,c.currentTime+0.6);
+    g.gain.setValueAtTime(0.02,c.currentTime); g.gain.exponentialRampToValueAtTime(0.0001,c.currentTime+0.8);
+    o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime+0.85);
+  }
+  function cheer(){
+    beep(523,.12,'square',.02); setTimeout(()=>beep(659,.18,'square',.02),120);
+    setTimeout(()=>beep(784,.22,'square',.02),260);
+    for(let i=0;i<6;i++) setTimeout(()=>beep(1100+Math.random()*300,.06,'square',.012), 400+i*80);
+  }
+  return {whistle, cheer};
+})();
+
+const TEAM_COMBOS = [
+  {id:'combo1', left:['E','V'], right:['A','F'], leftName:'Fulmini Rosa', rightName:'Guardiani del Cancello'},
+  {id:'combo2', left:['E','F'], right:['A','V'], leftName:'Super Tiratori', rightName:'Razzi Blu'},
+  {id:'combo3', left:['E','A'], right:['V','F'], leftName:'Stelle Allegre', rightName:'Cagnolini Potenti'},
+  {id:'combo4', left:['V','F'], right:['E','A'], leftName:'Abbaiatori Turbo', rightName:'Saette Arcobaleno'}
+];
+
+// ------- Karakter tanımları -------
+const CHAR = {
+  F: {name:'F', base:0.95, img:'assets/f.png'},
+  V: {name:'V',       base:1.05, img:'assets/v.png'},
+  E: {name:'E',     base:1.0, img:'assets/e.png'},
+  A: {name:'A',     base:1.0, img:'assets/a.png'}
+};
+
+let leftTeam = [], rightTeam = [];
+let sceneCenter = 0;
+let currentCombo = null;
+let selectedComboId = null;
+
+function matchLabel(){
+  return currentCombo ? `${currentCombo.leftName} vs ${currentCombo.rightName}` : 'Scegli la sfida';
+}
+
+function composeWinMessage(winner){
+  const leftName = currentCombo ? currentCombo.leftName : 'Sinistra';
+  const rightName = currentCombo ? currentCombo.rightName : 'Destra';
+  if(winner==='L') return `${rightName} superano la linea! Vince ${leftName} 🏆`;
+  if(winner==='R') return `${leftName} superano la linea! Vince ${rightName} 🏆`;
+  return 'Pareggio!';
+}
+
+function composeDrawMessage(){
+  const leftName = currentCombo ? currentCombo.leftName : 'Sinistra';
+  const rightName = currentCombo ? currentCombo.rightName : 'Destra';
+  return `Tempo scaduto! ${leftName} e ${rightName} resistono: pareggio.`;
+}
+
+function setTeams(comboId, {resetWins=false}={}){
+  const combo = TEAM_COMBOS.find(c=>c.id===comboId) || TEAM_COMBOS[0];
+  currentCombo = combo;
+  selectedComboId = combo.id;
+  leftTeam = combo.left.slice();
+  rightTeam = combo.right.slice();
+  if(resetWins){
+    wins.L = 0;
+    wins.R = 0;
+  }
+  renderAvatars();
+  updateScoreboard();
+  statusEl.textContent = matchLabel();
+  if(rulesMatchLabel) rulesMatchLabel.textContent = matchLabel();
+}
+
+const scene = document.querySelector('.scene');
+const ropeEl = document.getElementById('rope');
+const statusEl = document.getElementById('status');
+const timeEl = document.getElementById('time');
+const pLEl = document.getElementById('pL');
+const pREl = document.getElementById('pR');
+const tapButtons = {L: document.getElementById('tapL'), R: document.getElementById('tapR')};
+const hzLabels = {L: document.getElementById('hzLblL'), R: document.getElementById('hzLblR')};
+const meterBars = {L: document.getElementById('meterL'), R: document.getElementById('meterR')};
+const menu = document.getElementById('menu');
+const scoreEl = document.getElementById('scoreboard');
+const scoreLeftNameEl = document.getElementById('scoreLeftName');
+const scoreRightNameEl = document.getElementById('scoreRightName');
+const scoreLeftPointsEl = document.getElementById('scoreLeftPoints');
+const scoreRightPointsEl = document.getElementById('scoreRightPoints');
+const rootEl = document.documentElement;
+const comboListEl = document.getElementById('comboList');
+const btnNext = document.getElementById('btnNext');
+const btnBack = document.getElementById('btnBack');
+const btnStart = document.getElementById('btnStart');
+const btnRematch = document.getElementById('btnRematch');
+const btnChange = document.getElementById('btnChange');
+const stepTeams = document.getElementById('stepTeams');
+const stepRules = document.getElementById('stepRules');
+const stepResult = document.getElementById('stepResult');
+const resultTitle = document.getElementById('resultTitle');
+const resultText = document.getElementById('resultText');
+const countdownEl = document.getElementById('countdown');
+const rulesMatchLabel = document.getElementById('rulesMatchLabel');
+const comboButtons = [];
+const powerLabelLeftEl = document.getElementById('powerLabelLeft');
+const powerLabelRightEl = document.getElementById('powerLabelRight');
+
+function facesMarkup(team){
+  return team.map(code=>{
+    const meta = CHAR[code];
+    return `<img src="${meta.img}" alt="${meta.name}">`;
+  }).join('');
+}
+
+function buildComboList(){
+  if(!comboListEl) return;
+  comboListEl.innerHTML = '';
+  comboButtons.length = 0;
+  TEAM_COMBOS.forEach((combo, idx)=>{
+    const btn = document.createElement('button');
+    btn.type='button';
+    btn.className='combo-btn';
+    btn.dataset.combo = combo.id;
+    btn.innerHTML = `
+      <div class="combo-number">Sfida ${idx + 1}</div>
+      <div class="combo-body">
+        <div class="combo-side">
+          <span class="combo-name">${combo.leftName}</span>
+          <div class="combo-faces">${facesMarkup(combo.left)}</div>
+        </div>
+        <span class="combo-vs">VS</span>
+        <div class="combo-side combo-right">
+          <span class="combo-name">${combo.rightName}</span>
+          <div class="combo-faces">${facesMarkup(combo.right)}</div>
+        </div>
+      </div>
+    `;
+    btn.addEventListener('click', ()=>selectCombo(combo.id));
+    comboListEl.appendChild(btn);
+    comboButtons.push(btn);
+  });
+}
+
+function selectCombo(comboId){
+  selectedComboId = comboId;
+  comboButtons.forEach(btn=>{
+    btn.classList.toggle('selected', btn.dataset.combo === comboId);
+  });
+  if(btnNext) btnNext.disabled = !selectedComboId;
+  const combo = TEAM_COMBOS.find(c=>c.id===comboId);
+  if(combo){
+    statusEl.textContent = `${combo.leftName} vs ${combo.rightName}`;
+  }
+}
+
+function showStep(name){
+  if(stepTeams) stepTeams.classList.toggle('active', name==='teams');
+  if(stepRules) stepRules.classList.toggle('active', name==='rules');
+  if(stepResult) stepResult.classList.toggle('active', name==='result');
+  if(menu) menu.style.display='flex';
+}
+
+function showTeamSelection(){
+  showStep('teams');
+  if(btnNext) btnNext.disabled = !selectedComboId;
+  statusEl.textContent = 'Scegli la sfida';
+}
+
+function showRulesStep(){
+  if(rulesMatchLabel) rulesMatchLabel.textContent = matchLabel();
+  showStep('rules');
+  statusEl.textContent = 'Leggi le regole e premi Avvia';
+}
+
+function confirmCombo(){
+  if(!selectedComboId) return;
+  const changed = !currentCombo || currentCombo.id !== selectedComboId;
+  setTeams(selectedComboId, {resetWins:changed});
+  resetRoundState();
+  selectCombo(selectedComboId);
+  showRulesStep();
+}
+
+function renderAvatars(){
+  document.querySelectorAll('.avatar').forEach(n=>n.remove());
+  const w = scene.clientWidth;
+  sceneCenter = w/2;
+  const baseOffset = 150; // line'dan uzaklık
+  const spacing = 120;
+  function add(team, side){
+    team.forEach((code, i)=>{
+      const d = document.createElement('div');
+      d.className='avatar';
+      const img = document.createElement('img');
+      img.src = CHAR[code].img;
+      img.alt = CHAR[code].name;
+      const label = document.createElement('div');
+      label.className = 'label'; label.textContent = CHAR[code].name;
+      d.appendChild(img); d.appendChild(label);
+      d.dataset.side=side; d.dataset.index=i; d.dataset.code=code;
+      const offset = side==='L' ? -(baseOffset + i*spacing) : (baseOffset + i*spacing);
+      const baseX = sceneCenter + offset;
+      d.dataset.baseOffset = offset;
+      d.dataset.baseX = baseX;
+      d.style.left = baseX + 'px';
+      scene.appendChild(d);
+    });
+  }
+  add(leftTeam,'L'); add(rightTeam,'R');
+}
+
+// ------- Tap gücü -------
+const taps = {L:[], R:[]};
+const lastTapTime = {L:0, R:0};
+const MIN_TAP_INTERVAL = 95;
+const MAX_TAP_HZ = 8;
+let inputsEnabled = false;
+const countdownTimeouts = [];
+
+function flashTap(side){
+  const el = tapButtons[side];
+  if(!el) return;
+  el.classList.add('hit');
+  setTimeout(()=>el.classList.remove('hit'), 120);
+}
+
+function updateTapUI(side, hz){
+  const label = hzLabels[side];
+  const bar = meterBars[side];
+  const clamped = Math.max(0, Math.min(hz, MAX_TAP_HZ));
+  if(label){
+    label.textContent = clamped > 0 ? clamped.toFixed(1) + ' tap/s' : '0 tap/s';
+  }
+  if(bar){
+    bar.style.width = ((clamped / MAX_TAP_HZ) * 100).toFixed(0) + '%';
+  }
+}
+
+function regTap(side){
+  flashTap(side);
+  const now = performance.now();
+  if(!inputsEnabled) return;
+  if(now - lastTapTime[side] < MIN_TAP_INTERVAL) return;
+  lastTapTime[side] = now;
+  taps[side].push(now);
+  while(taps[side].length && now - taps[side][0] > 1000) taps[side].shift();
+  updateTapUI(side, tapHz(side));
+  // impulse (press only, no hold)
+  try{ vel += (side==='R' ? +TAP_IMPULSE : -TAP_IMPULSE); }catch(_){}
+  // tiny haptic on supported devices
+  try{ if(navigator.vibrate) navigator.vibrate(10); }catch(_){}
+}
+function tapHz(side){
+  const arr=taps[side], n=arr.length; if(n<2) return 0; const dt = arr[n-1]-arr[0]; return dt>0 ? (n-1)*1000/dt : 0;
+}
+
+// ------- Oyun döngüsü -------
+let rope = 0, vel = 0; // + sağ, - sol
+const MAX_VEL = 10;
+const TAP_IMPULSE = 1.3;
+const FORCE_SCALE = 12;
+const ROPE_RESPONSE = 28;
+const VELOCITY_DECAY = 0.94;
+const TAP_STRENGTH = 1.0; // tap bonus multiplier (max +100%)
+let running=false, timer=60, lastT=0;
+const wins = {L:0,R:0};
+function teamBase(team){
+  if(!team.length) return 0;
+  const base = team.reduce((s,c)=>s+CHAR[c].base,0);
+  const len = team.length;
+  let sizeBoost;
+  if(len<=2){
+    sizeBoost = 1 + (2 - len) * 0.55;
+  }else{
+    sizeBoost = 1 / (1 + (len - 2) * 0.55);
+  }
+  return base * sizeBoost;
+}
+
+function updateScoreboard(){
+  const leftName = currentCombo ? currentCombo.leftName : 'Sinistra';
+  const rightName = currentCombo ? currentCombo.rightName : 'Destra';
+  if(scoreLeftNameEl) scoreLeftNameEl.textContent = leftName;
+  if(scoreRightNameEl) scoreRightNameEl.textContent = rightName;
+  if(scoreLeftPointsEl) scoreLeftPointsEl.textContent = wins.L;
+  if(scoreRightPointsEl) scoreRightPointsEl.textContent = wins.R;
+  if(powerLabelLeftEl) powerLabelLeftEl.textContent = `Forza ${leftName}`;
+  if(powerLabelRightEl) powerLabelRightEl.textContent = `Forza ${rightName}`;
+  if(scoreEl) scoreEl.setAttribute('data-summary', `${leftName} ${wins.L} - ${wins.R} ${rightName}`);
+}
+
+function updateTapOffset(){
+  const hudEl = document.querySelector('.hud');
+  if(!hudEl || !rootEl) return;
+  const offset = Math.max(8, (hudEl.offsetHeight || 0) + 16);
+  rootEl.style.setProperty('--tap-offset', offset + 'px');
+}
+
+function clearCountdown(){
+  countdownTimeouts.forEach(clearTimeout);
+  countdownTimeouts.length = 0;
+  if(countdownEl){
+    countdownEl.classList.remove('show','pop');
+    countdownEl.style.display='none';
+    countdownEl.textContent='';
+    countdownEl.setAttribute('aria-hidden','true');
+  }
+}
+
+function resetRoundState(){
+  clearCountdown();
+  running = false;
+  inputsEnabled = false;
+  rope = 0;
+  vel = 0;
+  timer = 60;
+  lastT = 0;
+  taps.L.length = 0;
+  taps.R.length = 0;
+  lastTapTime.L = 0;
+  lastTapTime.R = 0;
+  updateTapUI('L',0);
+  updateTapUI('R',0);
+  pLEl.textContent = '0.0';
+  pREl.textContent = '0.0';
+  timeEl.textContent = '60';
+  ropeEl.style.transform = 'translateX(0px)';
+  document.querySelectorAll('.avatar').forEach(av=>{
+    const offset = parseFloat(av.dataset.baseOffset)||0;
+    const baseX = sceneCenter + offset;
+    av.dataset.baseX = baseX;
+    av.style.left = baseX + 'px';
+    av.style.transform = 'translateX(-50%)';
+  });
+  updateScoreboard();
+  statusEl.textContent = matchLabel();
+  updateTapOffset();
+}
+
+function beginCountdown(){
+  resetRoundState();
+  menu.style.display='none';
+  statusEl.textContent='Countdown...';
+  if(countdownEl){
+    countdownEl.style.display='flex';
+    countdownEl.classList.add('show');
+    countdownEl.setAttribute('aria-hidden','false');
+    const sequence = ['3','2','1','VIA!'];
+    sequence.forEach((label, idx)=>{
+      countdownTimeouts.push(setTimeout(()=>{
+        countdownEl.textContent = label;
+        countdownEl.classList.remove('pop');
+        void countdownEl.offsetWidth;
+        countdownEl.classList.add('pop');
+        if(idx === sequence.length-1){
+          countdownTimeouts.push(setTimeout(()=>{
+            clearCountdown();
+            start();
+          }, 600));
+        }
+      }, idx*800));
+    });
+  }else{
+    start();
+  }
+}
+
+function update(t){
+  if(!running) return;
+  if(!lastT) lastT=t;
+  const dt=(t-lastT)/1000;
+  lastT=t;
+
+  const hzL = tapHz('L'), hzR = tapHz('R');
+  updateTapUI('L', hzL);
+  updateTapUI('R', hzR);
+
+  const baseL = teamBase(leftTeam);
+  const baseR = teamBase(rightTeam);
+  const boostL = (Math.min(hzL, MAX_TAP_HZ) / MAX_TAP_HZ) * TAP_STRENGTH;
+  const boostR = (Math.min(hzR, MAX_TAP_HZ) / MAX_TAP_HZ) * TAP_STRENGTH;
+  const powL = baseL * (1 + boostL);
+  const powR = baseR * (1 + boostR);
+
+  const powDiff = powR - powL;
+  vel += powDiff * FORCE_SCALE * dt;
+  vel *= VELOCITY_DECAY;
+  if(vel > MAX_VEL) vel = MAX_VEL;
+  else if(vel < -MAX_VEL) vel = -MAX_VEL;
+  rope += vel * dt * ROPE_RESPONSE;
+  rope *= 0.994; // slight spring toward center when no force
+  if(rope > 180) rope = 180;
+  else if(rope < -180) rope = -180;
+
+  pLEl.textContent = powL.toFixed(1);
+  pREl.textContent = powR.toFixed(1);
+
+  ropeEl.style.transform = 'translateX(' + rope.toFixed(2) + 'px) rotate(' + (vel*1.2) + 'deg)';
+
+  // avatarlar sürüklenir (kaybeden daha çok çekilir)
+  const loseFactor = 0.9;
+  const winFactor = 0.35;
+  const ropeSign = rope===0 ? 0 : (rope>0 ? 1 : -1);
+  document.querySelectorAll('.avatar').forEach(av=>{
+    const side = av.dataset.side;
+    const baseOffset = parseFloat(av.dataset.baseOffset)||0;
+    const baseX = sceneCenter + baseOffset;
+    const isLeft = side==='L';
+    const losing = (ropeSign>0 && isLeft) || (ropeSign<0 && !isLeft);
+    const factor = losing ? loseFactor : winFactor;
+    const shift = rope * factor;
+    const newX = baseX + shift;
+    const leanDir = losing ? (isLeft ? 1 : -1) : (isLeft ? -0.6 : 0.6);
+    const lean = Math.max(-12, Math.min(12, vel * 0.7 * leanDir));
+    av.style.left = newX.toFixed(2) + 'px';
+    av.style.transform = 'translateX(-50%) rotate(' + lean.toFixed(1) + 'deg)';
+  });
+
+  // kayıp eşiği (140px)
+  if(rope>120) return end(composeWinMessage('R'),'R');
+  if(rope<-120) return end(composeWinMessage('L'),'L');
+
+  // süre
+  timer -= dt;
+  if(timer<=0){
+    timer=0;
+    end(composeDrawMessage(), null);
+    timeEl.textContent = '00';
+    return;
+  }
+  timeEl.textContent = Math.max(0, Math.ceil(timer)).toString().padStart(2,'0');
+  requestAnimationFrame(update);
+}
+
+function start(){
+  running=true;
+  inputsEnabled = true;
+  lastT=0;
+  statusEl.textContent='Via! Tirate!';
+  AudioFx.whistle();
+  requestAnimationFrame(update);
+}
+
+function end(msg, winner){
+  running=false;
+  inputsEnabled=false;
+  if(winner && wins[winner]!==undefined){
+    wins[winner] += 1;
+    updateScoreboard();
+    updateTapOffset();
+  }
+  statusEl.textContent=msg;
+  updateTapUI('L',0);
+  updateTapUI('R',0);
+  AudioFx.cheer();
+  toast(msg);
+  showResultOverlay(msg, winner);
+}
+function toast(t){ const el=document.createElement('div'); el.className='toast'; el.textContent=t; document.body.appendChild(el); setTimeout(()=>el.remove(),1800); }
+
+function showResultOverlay(msg, winner){
+  const leftName = currentCombo ? currentCombo.leftName : 'Sinistra';
+  const rightName = currentCombo ? currentCombo.rightName : 'Destra';
+  let title;
+  if(winner==='L') title = `${leftName} vincono!`;
+  else if(winner==='R') title = `${rightName} vincono!`;
+  else title = 'Pareggio!';
+  if(resultTitle) resultTitle.textContent = title;
+  if(resultText) resultText.textContent = msg;
+  showStep('result');
+}
+
+// ------- Kontroller -------
+function bindTap(el, side){
+  const hit = ()=>{ regTap(side); };
+  ['pointerdown','touchstart','mousedown','click'].forEach(function(ev){
+    el.addEventListener(ev, function(e){
+      try{ e.preventDefault(); e.stopPropagation(); }catch(_){ }
+      hit();
+    }, {passive:false});
+  });
+}
+if(tapButtons.L) bindTap(tapButtons.L,'L');
+if(tapButtons.R) bindTap(tapButtons.R,'R');
+// klavye
+window.addEventListener('keydown', function(e){
+  if(e.repeat) return; // basili tutma yok
+  const k = (e.key||'').toLowerCase();
+  if(k==='arrowleft' || k==='arrowright') e.preventDefault();
+  if(k==='a' || k==='arrowleft') regTap('L');
+  else if(k==='l' || k==='arrowright' || k==='d') regTap('R');
+});
+
+// ------- Menü & Akış -------
+if(btnNext) btnNext.addEventListener('click', confirmCombo);
+if(btnBack) btnBack.addEventListener('click', ()=>showTeamSelection());
+if(btnStart) btnStart.addEventListener('click', ()=>{
+  menu.style.display='none';
+  beginCountdown();
+});
+if(btnRematch) btnRematch.addEventListener('click', ()=>{
+  menu.style.display='none';
+  beginCountdown();
+});
+if(btnChange) btnChange.addEventListener('click', ()=>{
+  wins.L = 0;
+  wins.R = 0;
+  updateScoreboard();
+  resetRoundState();
+  showTeamSelection();
+});
+
+const restartBtn = document.getElementById('restart');
+if(restartBtn){
+  restartBtn.addEventListener('click', ()=>{
+    wins.L = 0;
+    wins.R = 0;
+    updateScoreboard();
+    resetRoundState();
+    showTeamSelection();
+  });
+}
+
+// Varsayılan düzen
+buildComboList();
+selectCombo(TEAM_COMBOS[0].id);
+setTeams(TEAM_COMBOS[0].id, {resetWins:true});
+resetRoundState();
+showTeamSelection();
+
+// Touch anywhere fallback (left/right half)
+/* touch fallback kaldırıldı: sadece klavye A/L */
+
+// ilk yerleşim
+window.addEventListener('resize', ()=>{
+  renderAvatars();
+  updateTapOffset();
+});
+</script>
+</body>
+</html>
